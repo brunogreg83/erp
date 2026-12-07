@@ -90,6 +90,42 @@ exports.prepararReativacaoClientes = onSchedule(
       if (!atual || dataPedido > atual) pedidosPorCliente.set(nomeCliente, dataPedido);
     }
 
+    // Se um cliente comprar novamente depois da criação da pendência,
+    // cancela a mensagem antiga antes de avaliar novas pendências.
+    const pendentesSnap = await db
+      .collection("reativacao_whatsapp")
+      .where("status", "==", "PENDENTE_REVISAO")
+      .get();
+
+    const clientesPorId = new Map(
+      clientesSnap.docs.map((doc) => [doc.id, doc.data()])
+    );
+    let canceladasPorNovaCompra = 0;
+
+    for (const pendenteDoc of pendentesSnap.docs) {
+      const pendente = pendenteDoc.data();
+      const clienteAtual = clientesPorId.get(pendente.clienteId);
+      if (!clienteAtual) continue;
+
+      const nomeAtual = String(clienteAtual.nome || "").trim();
+      const ultimoPedidoAtual = pedidosPorCliente.get(nomeAtual);
+      const ultimoPedidoDaPendencia = dateOnly(pendente.ultimoPedido);
+
+      if (
+        ultimoPedidoAtual &&
+        ultimoPedidoDaPendencia &&
+        ultimoPedidoAtual > ultimoPedidoDaPendencia
+      ) {
+        await pendenteDoc.ref.update({
+          status: "CANCELADA_NOVA_COMPRA",
+          canceladoEm: new Date(),
+          motivoCancelamento: "Cliente realizou nova compra após a criação da pendência.",
+          novoUltimoPedido: ultimoPedidoAtual,
+        });
+        canceladasPorNovaCompra++;
+      }
+    }
+
     let criadas = 0;
     let ignoradas = 0;
 
@@ -137,6 +173,7 @@ exports.prepararReativacaoClientes = onSchedule(
       clientesAnalisados: clientesSnap.size,
       pedidosAnalisados: pedidosSnap.size,
       mensagensPendentesCriadas: criadas,
+      pendenciasCanceladasPorNovaCompra: canceladasPorNovaCompra,
       registrosIgnorados: ignoradas,
     });
   }
