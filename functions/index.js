@@ -1,6 +1,7 @@
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
+const { shouldCancelPendingReactivation } = require("./reactivation-logic");
 
 initializeApp();
 const db = getFirestore();
@@ -111,11 +112,7 @@ exports.prepararReativacaoClientes = onSchedule(
       const ultimoPedidoAtual = pedidosPorCliente.get(nomeAtual);
       const ultimoPedidoDaPendencia = dateOnly(pendente.ultimoPedido);
 
-      if (
-        ultimoPedidoAtual &&
-        ultimoPedidoDaPendencia &&
-        ultimoPedidoAtual > ultimoPedidoDaPendencia
-      ) {
+      if (shouldCancelPendingReactivation(ultimoPedidoAtual, ultimoPedidoDaPendencia)) {
         await pendenteDoc.ref.update({
           status: "CANCELADA_NOVA_COMPRA",
           canceladoEm: new Date(),
