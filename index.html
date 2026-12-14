@@ -640,6 +640,12 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
               <div style="font-size:12px;color:#888;padding:8px 0;">Acesso restrito: apenas inserir e consultar pedidos.</div>
             </div>
             <div class="card">
+              <div class="section-title"><i class="ti ti-truck" style="margin-right:6px;"></i>Transportadoras</div>
+              <div style="font-size:12px;color:#888;margin-bottom:14px;">Cadastre uma transportadora uma única vez e selecione-a na emissão de cada NF-e.</div>
+              <div id="transportadoras-lista" class="table-wrap" style="margin-bottom:12px;"></div>
+              <button class="btn-primary" onclick="novaTransportadora()"><i class="ti ti-plus"></i> Cadastrar transportadora</button>
+            </div>
+            <div class="card">
               <div class="section-title"><i class="ti ti-cpu" style="margin-right:6px;"></i>Inteligência Artificial</div>
               <div style="font-size:12px;color:#888;margin-bottom:14px;">Chave necessária para importar NF-e em PDF via IA. Obtenha em <a href="https://console.anthropic.com" target="_blank" style="color:#185FA5;">console.anthropic.com</a>.</div>
               <div class="form-group">
@@ -770,6 +776,22 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
         <div class="section-title" style="margin-bottom:10px;">Emissão automática (Brasil NFe)</div>
         <div id="nf-focus-aviso" style="background:#FFF6E0;border-radius:8px;padding:10px 14px;font-size:12px;color:#8A6300;margin-bottom:10px;display:none;"></div>
         <div id="nf-focus-status" style="font-size:12px;color:#666;margin-bottom:10px;"></div>
+        <div class="form-group">
+          <label class="form-label">Modalidade do frete</label>
+          <select class="form-input" id="nf-modalidade-frete" onchange="atualizarSelecaoTransportadora()">
+            <option value="9">9 — Sem ocorrência de transporte</option>
+            <option value="0">0 — Frete por conta do emitente (CIF)</option>
+            <option value="1">1 — Frete por conta do destinatário (FOB)</option>
+            <option value="2">2 — Frete por conta de terceiros</option>
+            <option value="3">3 — Transporte próprio por conta do remetente</option>
+            <option value="4">4 — Transporte próprio por conta do destinatário</option>
+          </select>
+        </div>
+        <div class="form-group" id="nf-transportadora-grupo" style="display:none;">
+          <label class="form-label">Transportadora cadastrada</label>
+          <select class="form-input" id="nf-transportadora"><option value="">Selecione a transportadora...</option></select>
+          <span class="form-hint">Os dados cadastrais serão enviados junto com a NF-e.</span>
+        </div>
         <button class="btn-primary" id="btn-emitir-focus" onclick="emitirNFeFocus()"><i class="ti ti-send"></i> Emitir NF-e (Brasil NFe)</button>
         <button class="btn-ghost" id="btn-consultar-focus" onclick="consultarNFeFocus()" style="display:none;"><i class="ti ti-refresh"></i> Consultar status</button>
       </div>
@@ -791,6 +813,30 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('modal-emissao-nf')">Fechar</button>
       <button class="btn-primary" onclick="registrarNF()"><i class="ti ti-check"></i> Registrar NF no pedido</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Cadastro de Transportadora -->
+<div class="modal-overlay" id="modal-transportadora">
+  <div class="modal" style="width:560px;">
+    <div class="modal-header"><span class="modal-header-title" id="transportadora-modal-titulo">Nova transportadora</span><span class="modal-drag-hint"><i class="ti ti-arrows-move"></i> mover</span></div>
+    <div class="modal-body">
+      <input type="hidden" id="tr-id">
+      <div class="form-group"><label class="form-label">Razão social / Nome</label><input class="form-input" id="tr-nome"></div>
+      <div class="form-group"><label class="form-label">CNPJ ou CPF</label><input class="form-input" id="tr-documento" placeholder="Somente números"></div>
+      <div class="form-group"><label class="form-label">Inscrição estadual</label><input class="form-input" id="tr-ie" placeholder="IE ou ISENTO"></div>
+      <div class="form-group"><label class="form-label">Endereço completo</label><input class="form-input" id="tr-endereco" placeholder="Rua, número, bairro"></div>
+      <div class="two-col" style="gap:10px;">
+        <div class="form-group"><label class="form-label">Município</label><input class="form-input" id="tr-cidade"></div>
+        <div class="form-group"><label class="form-label">UF</label><select class="form-input" id="tr-uf"><option value="">UF...</option><option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option></select></div>
+      </div>
+      <div class="form-group"><label class="form-label">CEP</label><input class="form-input" id="tr-cep" placeholder="00000-000"></div>
+      <div id="tr-status" style="font-size:12px;color:#C0392B;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modal-transportadora')">Cancelar</button>
+      <button class="btn-primary" onclick="salvarTransportadora()"><i class="ti ti-check"></i> Salvar transportadora</button>
     </div>
   </div>
 </div>
@@ -1499,7 +1545,7 @@ window._cfoSetDoc = setDoc;
 window._cfoDocRef = doc;
 
 // ── Cache local ────────────────────────────────────────────────────────────
-const D = { pedidos:[], produtos:[], clientes:[], receber:[], pagar:[], ordens:[], usuarios:[], fornecedores:[] };
+const D = { pedidos:[], produtos:[], clientes:[], receber:[], pagar:[], ordens:[], usuarios:[], fornecedores:[], transportadoras:[] };
 window.D = D;
 
 // window.pitens precisa ser global pois é referenciado em onchange de HTML dinâmico
@@ -1526,13 +1572,14 @@ window.addEventListener('offline', () => syncErr());
 // ── Real-time listeners ────────────────────────────────────────────────────
 let loaded = {};
 let fbReady = false;
-['pedidos','produtos','clientes','receber','pagar','ordens','usuarios','fornecedores'].forEach(col => {
+['pedidos','produtos','clientes','receber','pagar','ordens','usuarios','fornecedores','transportadoras'].forEach(col => {
   onSnapshot(
     collection(db, col),
     snap => {
       D[col] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       loaded[col] = true;
       if (col === 'usuarios') window._usuariosDB = D.usuarios;
+      if (col === 'transportadoras') renderTransportadoras();
       fbReady = true;
       syncOk();
       renderAll();
@@ -4098,6 +4145,10 @@ window.abrirEmissaoNF = id => {
   document.getElementById('nf-focus-aviso').style.display = 'none';
   document.getElementById('nf-focus-status').textContent = '';
   document.getElementById('btn-consultar-focus').style.display = 'none';
+  document.getElementById('nf-modalidade-frete').value = '9';
+  document.getElementById('nf-transportadora').value = '';
+  renderTransportadoras();
+  atualizarSelecaoTransportadora();
 
   document.getElementById('modal-emissao-nf').classList.add('open');
 };
@@ -4149,6 +4200,101 @@ window.registrarNF = async () => {
   closeModal('modal-emissao-nf');
   _pedidoNFId = null;
   toast('✅ NF ' + numero + ' registrada no pedido!');
+};
+
+// ── Cadastro de transportadoras ─────────────────────────────────────────────
+function _trEsc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+window.renderTransportadoras = function() {
+  const box = document.getElementById('transportadoras-lista');
+  if (box) {
+    const lista = D.transportadoras || [];
+    box.innerHTML = '<table><thead><tr><th>Transportadora</th><th>CNPJ/CPF</th><th></th></tr></thead><tbody>' +
+      (lista.length ? lista.map(t => '<tr><td>' + _trEsc(t.nome) + '</td><td>' + _trEsc(t.documento) + '</td><td><div class="td-actions"><button class="btn-edit" onclick="editarTransportadora(\'' + t.id + '\')">Editar</button><button class="btn-danger" onclick="excluirTransportadora(\'' + t.id + '\')">Excluir</button></div></td></tr>').join('')
+      : '<tr><td colspan="3" style="text-align:center;color:#888;">Nenhuma transportadora cadastrada.</td></tr>') +
+      '</tbody></table>';
+  }
+  const select = document.getElementById('nf-transportadora');
+  if (select) {
+    const atual = select.value;
+    const lista = (D.transportadoras || []).slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
+    select.innerHTML = '<option value="">Selecione a transportadora...</option>' +
+      lista.map(t => '<option value="' + _trEsc(t.id) + '">' + _trEsc(t.nome) + ' — ' + _trEsc(t.documento) + '</option>').join('');
+    if (lista.some(t => t.id === atual)) select.value = atual;
+  }
+};
+window.atualizarSelecaoTransportadora = function() {
+  const modalidade = Number(document.getElementById('nf-modalidade-frete')?.value || 9);
+  const grupo = document.getElementById('nf-transportadora-grupo');
+  if (grupo) grupo.style.display = [0,1,2].includes(modalidade) ? 'block' : 'none';
+  if (![0,1,2].includes(modalidade)) {
+    const select = document.getElementById('nf-transportadora');
+    if (select) select.value = '';
+  }
+};
+window.novaTransportadora = function() {
+  ['tr-id','tr-nome','tr-documento','tr-ie','tr-endereco','tr-cidade','tr-uf','tr-cep'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  document.getElementById('transportadora-modal-titulo').textContent = 'Nova transportadora';
+  document.getElementById('tr-status').textContent = '';
+  openModal('modal-transportadora');
+};
+window.editarTransportadora = function(id) {
+  const t = (D.transportadoras || []).find(x => x.id === id);
+  if (!t) return;
+  document.getElementById('tr-id').value = t.id;
+  document.getElementById('tr-nome').value = t.nome || '';
+  document.getElementById('tr-documento').value = t.documento || '';
+  document.getElementById('tr-ie').value = t.ie || '';
+  document.getElementById('tr-endereco').value = t.endereco || '';
+  document.getElementById('tr-cidade').value = t.cidade || '';
+  document.getElementById('tr-uf').value = t.uf || '';
+  document.getElementById('tr-cep').value = t.cep || '';
+  document.getElementById('transportadora-modal-titulo').textContent = 'Editar transportadora';
+  document.getElementById('tr-status').textContent = '';
+  openModal('modal-transportadora');
+};
+window.salvarTransportadora = async function() {
+  const id = document.getElementById('tr-id').value;
+  const dados = {
+    nome: document.getElementById('tr-nome').value.trim(),
+    documento: document.getElementById('tr-documento').value.replace(/\D/g,''),
+    ie: document.getElementById('tr-ie').value.trim(),
+    endereco: document.getElementById('tr-endereco').value.trim(),
+    cidade: document.getElementById('tr-cidade').value.trim(),
+    uf: document.getElementById('tr-uf').value,
+    cep: document.getElementById('tr-cep').value.replace(/\D/g,'')
+  };
+  const status = document.getElementById('tr-status');
+  if (!dados.nome || !dados.documento || !dados.endereco || !dados.cidade || !dados.uf) {
+    status.textContent = 'Preencha nome, CNPJ/CPF, endereço, município e UF.';
+    return;
+  }
+  if (![11,14].includes(dados.documento.length)) {
+    status.textContent = 'Informe um CPF com 11 dígitos ou CNPJ com 14 dígitos.';
+    return;
+  }
+  const duplicada = (D.transportadoras || []).find(t => t.documento === dados.documento && t.id !== id);
+  if (duplicada) {
+    status.textContent = 'Já existe uma transportadora cadastrada com este CPF/CNPJ.';
+    return;
+  }
+  if (id) {
+    if (!await upd('transportadoras', id, dados)) return;
+  } else {
+    if (!await add('transportadoras', dados)) return;
+  }
+  closeModal('modal-transportadora');
+  toast('Transportadora salva com sucesso.');
+  renderTransportadoras();
+};
+window.excluirTransportadora = async function(id) {
+  const t = (D.transportadoras || []).find(x => x.id === id);
+  if (!t || !confirm('Excluir a transportadora "' + t.nome + '" do cadastro? As notas já emitidas não serão alteradas.')) return;
+  await del('transportadoras', id);
+  toast('Transportadora excluída do cadastro.');
 };
 
 // ── Emissão automática via Brasil NFe ───────────────────────────────────────
@@ -4209,6 +4355,32 @@ window.emitirNFeFocus = async () => {
     uf = partes[1].trim().toUpperCase();
   }
 
+  const modalidadeFrete = Number(document.getElementById('nf-modalidade-frete').value || 9);
+  const transportadoraId = document.getElementById('nf-transportadora').value;
+  const transportadoraSelecionada = transportadoraId ? D.transportadoras.find(t => t.id === transportadoraId) : null;
+  if ([0,1,2].includes(modalidadeFrete) && !transportadoraSelecionada) {
+    aviso.style.display = 'block';
+    aviso.textContent = 'Selecione uma transportadora cadastrada para esta modalidade de frete.';
+    return;
+  }
+  if (modalidadeFrete === 9 && transportadoraSelecionada) {
+    aviso.style.display = 'block';
+    aviso.textContent = 'A modalidade 9 (sem transporte) não permite informar transportadora. Escolha outra modalidade.';
+    return;
+  }
+  const transporte = {
+    ModalidadeFrete: modalidadeFrete,
+    ...(transportadoraSelecionada ? {
+      NmTransportador: transportadoraSelecionada.nome,
+      ...(String(transportadoraSelecionada.documento || '').replace(/\D/g,'').length === 11
+        ? { CPF: String(transportadoraSelecionada.documento).replace(/\D/g,'') }
+        : { CNPJ: String(transportadoraSelecionada.documento || '').replace(/\D/g,'') }),
+      IE: transportadoraSelecionada.ie || '',
+      DsEndereco: transportadoraSelecionada.endereco || '',
+      NmMunicipio: transportadoraSelecionada.cidade || '',
+      UF: transportadoraSelecionada.uf || ''
+    } : {})
+  };
   const ref = 'pedido-' + p.id + '-' + Date.now(); // ref única — nunca reutiliza a mesma referência
 
   btn.disabled = true;
@@ -4223,7 +4395,8 @@ window.emitirNFeFocus = async () => {
         ref,
         pedido: { id: p.id, itens: p.itens, data: p.data, desconto: p.desconto || 0, forma: p.forma || '', pgto: p.pgto || '', cond: p.cond || '' },
         cliente: { nome: cli.nome || p.cliente, cnpj: cli.cnpj, cpf: cli.cpf, ie: cli.ie,
-                   endereco: cli.endereco, cidade, uf, cep: cli.cep, tel: cli.tel, email: cli.email }
+                   endereco: cli.endereco, cidade, uf, cep: cli.cep, tel: cli.tel, email: cli.email },
+        transporte
       })
     });
 
