@@ -4140,6 +4140,7 @@ window.abrirEmissaoNF = id => {
   delete document.getElementById('modal-emissao-nf').dataset.focusRef;
   delete document.getElementById('modal-emissao-nf').dataset.focusDanfe;
   delete document.getElementById('modal-emissao-nf').dataset.focusXml;
+  delete document.getElementById('modal-emissao-nf').dataset.transporteJson;
 
   // Resetar área de emissão Brasil NFe
   document.getElementById('nf-focus-aviso').style.display = 'none';
@@ -4194,6 +4195,7 @@ window.registrarNF = async () => {
     nf_focus_ref: focusRef,
     nf_danfe:   focusRef ? _focusDanfeUrl(focusRef, clienteNome, numero) : (modal.dataset.focusDanfe || ''),
     nf_xml:     focusRef ? _focusXmlUrl(focusRef, clienteNome, numero)   : (modal.dataset.focusXml   || ''),
+    nf_transporte: (() => { try { return JSON.parse(modal.dataset.transporteJson || 'null'); } catch(e) { return null; } })(),
     status:     'Faturado'
   });
 
@@ -4381,6 +4383,8 @@ window.emitirNFeFocus = async () => {
       UF: transportadoraSelecionada.uf || ''
     } : {})
   };
+  const modalEmissao = document.getElementById('modal-emissao-nf');
+  modalEmissao.dataset.transporteJson = JSON.stringify(transporte);
   const ref = 'pedido-' + p.id + '-' + Date.now(); // ref única — nunca reutiliza a mesma referência
 
   btn.disabled = true;
