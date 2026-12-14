@@ -4325,6 +4325,15 @@ window.verDadosNF = id => {
   if (!p) return;
   _pedidoNFId = id;
 
+  // Recria os links com a URL-base atual e a referência original da emissão.
+  // Isso evita reutilizar URLs antigas salvas no pedido.
+  const danfeUrl = p.nf_focus_ref
+    ? _focusDanfeUrl(p.nf_focus_ref, p.cliente, p.nf_numero)
+    : (p.nf_danfe || '');
+  const xmlUrl = p.nf_focus_ref
+    ? _focusXmlUrl(p.nf_focus_ref, p.cliente, p.nf_numero)
+    : (p.nf_xml || '');
+
   document.getElementById('ver-nf-corpo').innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;margin-bottom:16px;">
       <div><div style="font-size:10px;color:#aaa;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;">NF-e Número</div>
@@ -4343,12 +4352,12 @@ window.verDadosNF = id => {
     <div style="background:#E6F1FB;border-radius:8px;padding:10px 14px;font-size:12px;color:#185FA5;">
       <i class="ti ti-check"></i> NF-e registrada com sucesso no pedido.
     </div>
-    ${(p.nf_danfe || p.nf_xml) ? `
+    ${(danfeUrl || xmlUrl) ? `
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-      ${p.nf_danfe ? `<a href="${p.nf_danfe}" target="_blank" class="btn-primary" style="text-decoration:none;font-size:13px;"><i class="ti ti-file-text"></i> Ver DANFE</a>` : ''}
-      ${p.nf_xml   ? `<a href="${p.nf_xml}"   target="_blank" class="btn-ghost"   style="text-decoration:none;font-size:13px;"><i class="ti ti-code"></i> Baixar XML</a>` : ''}
+      ${danfeUrl ? `<a href="${danfeUrl}" target="_blank" class="btn-primary" style="text-decoration:none;font-size:13px;"><i class="ti ti-file-text"></i> Ver DANFE</a>` : ''}
+      ${xmlUrl   ? `<a href="${xmlUrl}"   target="_blank" class="btn-ghost"   style="text-decoration:none;font-size:13px;"><i class="ti ti-code"></i> Baixar XML</a>` : ''}
     </div>` : ''}
-    ${(p.nf_danfe || p.nf_xml) ? '' : '<div style="margin-top:12px;font-size:12px;color:#aaa;"><i class="ti ti-info-circle"></i> DANFE e XML não disponíveis (NF registrada manualmente).</div>'}`;
+    ${(danfeUrl || xmlUrl) ? '' : '<div style="margin-top:12px;font-size:12px;color:#aaa;"><i class="ti ti-info-circle"></i> DANFE e XML não disponíveis (NF registrada manualmente).</div>'}`;
 
   document.getElementById('modal-ver-nf').classList.add('open');
 };
