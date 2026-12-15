@@ -792,7 +792,7 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
           <select class="form-input" id="nf-transportadora"><option value="">Selecione a transportadora...</option></select>
           <span class="form-hint">Os dados cadastrais serão enviados junto com a NF-e.</span>
         </div>
-        <div id="nf-volumes-grupo" style="display:none;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div id="nf-volumes-grupo" style="display:none;grid-template-columns:1fr 1fr;gap:10px;">
           <div class="form-group">
             <label class="form-label">Quantidade de volumes</label>
             <input class="form-input" id="nf-quantidade-volumes" type="number" min="1" step="1" placeholder="Ex.: 10">
@@ -4242,6 +4242,8 @@ window.atualizarSelecaoTransportadora = function() {
   const modalidade = Number(document.getElementById('nf-modalidade-frete')?.value || 9);
   const grupo = document.getElementById('nf-transportadora-grupo');
   if (grupo) grupo.style.display = [0,1,2].includes(modalidade) ? 'block' : 'none';
+  const volumes = document.getElementById('nf-volumes-grupo');
+  if (volumes) volumes.style.display = modalidade !== 9 ? 'grid' : 'none';
   if (![0,1,2].includes(modalidade)) {
     const select = document.getElementById('nf-transportadora');
     if (select) select.value = '';
