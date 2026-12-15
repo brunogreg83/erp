@@ -792,6 +792,16 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
           <select class="form-input" id="nf-transportadora"><option value="">Selecione a transportadora...</option></select>
           <span class="form-hint">Os dados cadastrais serão enviados junto com a NF-e.</span>
         </div>
+        <div id="nf-volumes-grupo" style="display:none;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label class="form-label">Quantidade de volumes</label>
+            <input class="form-input" id="nf-quantidade-volumes" type="number" min="1" step="1" placeholder="Ex.: 10">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Peso bruto (kg)</label>
+            <input class="form-input" id="nf-peso-bruto" type="number" min="0.001" step="0.001" placeholder="Ex.: 125,500">
+          </div>
+        </div>
         <button class="btn-primary" id="btn-emitir-focus" onclick="emitirNFeFocus()"><i class="ti ti-send"></i> Emitir NF-e (Brasil NFe)</button>
         <button class="btn-ghost" id="btn-consultar-focus" onclick="consultarNFeFocus()" style="display:none;"><i class="ti ti-refresh"></i> Consultar status</button>
       </div>
@@ -4148,6 +4158,8 @@ window.abrirEmissaoNF = id => {
   document.getElementById('btn-consultar-focus').style.display = 'none';
   document.getElementById('nf-modalidade-frete').value = '9';
   document.getElementById('nf-transportadora').value = '';
+  document.getElementById('nf-quantidade-volumes').value = '';
+  document.getElementById('nf-peso-bruto').value = '';
   renderTransportadoras();
   atualizarSelecaoTransportadora();
 
@@ -4230,6 +4242,8 @@ window.atualizarSelecaoTransportadora = function() {
   const modalidade = Number(document.getElementById('nf-modalidade-frete')?.value || 9);
   const grupo = document.getElementById('nf-transportadora-grupo');
   if (grupo) grupo.style.display = [0,1,2].includes(modalidade) ? 'block' : 'none';
+  const volumes = document.getElementById('nf-volumes-grupo');
+  if (volumes) volumes.style.display = modalidade !== 9 ? 'grid' : 'none';
   if (![0,1,2].includes(modalidade)) {
     const select = document.getElementById('nf-transportadora');
     if (select) select.value = '';
@@ -4370,8 +4384,17 @@ window.emitirNFeFocus = async () => {
     aviso.textContent = 'A modalidade 9 (sem transporte) não permite informar transportadora. Escolha outra modalidade.';
     return;
   }
+  const quantidadeVolumes = Number(document.getElementById('nf-quantidade-volumes').value || 0);
+  const pesoBruto = Number(String(document.getElementById('nf-peso-bruto').value || '').replace(',', '.'));
+  if (modalidadeFrete !== 9 && (!Number.isInteger(quantidadeVolumes) || quantidadeVolumes <= 0 || !Number.isFinite(pesoBruto) || pesoBruto <= 0)) {
+    aviso.style.display = 'block';
+    aviso.textContent = 'Informe a quantidade de volumes e o peso bruto em kg para a NF-e.';
+    return;
+  }
   const transporte = {
     ModalidadeFrete: modalidadeFrete,
+    ...(quantidadeVolumes > 0 ? { Quantidade: quantidadeVolumes } : {}),
+    ...(pesoBruto > 0 ? { PesoBruto: pesoBruto } : {}),
     ...(transportadoraSelecionada ? {
       NmTransportador: transportadoraSelecionada.nome,
       ...(String(transportadoraSelecionada.documento || '').replace(/\D/g,'').length === 11
