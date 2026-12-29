@@ -773,6 +773,12 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
       <div id="nf-dados-pedido" style="background:#f9f9f7;border-radius:8px;padding:14px;font-size:13px;line-height:1.8;margin-bottom:16px;"></div>
 
       <div style="border-top:1px solid #f0f0ec;padding-top:14px;margin-bottom:16px;">
+        <div class="section-title" style="margin-bottom:10px;">Contábil Azul — Gerar rascunho fiscal</div>
+        <div id="nf-azul-status" style="font-size:12px;color:#666;margin-bottom:10px;">Gera um rascunho no Contábil Azul com os dados do pedido. Não emite nem autoriza a NF-e.</div>
+        <button class="btn-primary" id="btn-rascunho-azul" onclick="gerarRascunhoContabilAzul()"><i class="ti ti-file-plus"></i> Gerar rascunho no Contábil Azul</button>
+      </div>
+
+      <div style="border-top:1px solid #f0f0ec;padding-top:14px;margin-bottom:16px;">
         <div class="section-title" style="margin-bottom:10px;">Emissão automática (Brasil NFe)</div>
         <div id="nf-focus-aviso" style="background:#FFF6E0;border-radius:8px;padding:10px 14px;font-size:12px;color:#8A6300;margin-bottom:10px;display:none;"></div>
         <div id="nf-focus-status" style="font-size:12px;color:#666;margin-bottom:10px;"></div>
@@ -1536,6 +1542,7 @@ document.addEventListener('DOMContentLoaded', () => {
 import { initializeApp }       from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, addDoc, deleteDoc, doc, setDoc, updateDoc, onSnapshot, enableNetwork, disableNetwork }
                                 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 
 // ── Firebase init ──────────────────────────────────────────────────────────
 const cfg = {
@@ -1548,6 +1555,9 @@ const cfg = {
 };
 const app = initializeApp(cfg);
 const db  = getFirestore(app);
+const functions = getFunctions(app, "southamerica-east1");
+const solicitarRascunhoContabilAzul = httpsCallable(functions, "solicitarRascunhoNfe");
+window._solicitarRascunhoContabilAzul = dados => solicitarRascunhoContabilAzul(dados);
 window.db = db;
 window._cfoDoc = (db,path)=>doc(db,...path.split('/'));
 window._cfoOnSnapshot = onSnapshot;
@@ -4153,6 +4163,7 @@ window.abrirEmissaoNF = id => {
   delete document.getElementById('modal-emissao-nf').dataset.transporteJson;
 
   // Resetar área de emissão Brasil NFe
+  document.getElementById('nf-azul-status').textContent = 'Gera um rascunho no Contábil Azul com os dados do pedido. Não emite nem autoriza a NF-e.';
   document.getElementById('nf-focus-aviso').style.display = 'none';
   document.getElementById('nf-focus-status').textContent = '';
   document.getElementById('btn-consultar-focus').style.display = 'none';
@@ -4164,6 +4175,68 @@ window.abrirEmissaoNF = id => {
   atualizarSelecaoTransportadora();
 
   document.getElementById('modal-emissao-nf').classList.add('open');
+};
+
+window.gerarRascunhoContabilAzul = async () => {
+  const status = document.getElementById('nf-azul-status');
+  const btn = document.getElementById('btn-rascunho-azul');
+  const pedido = D.pedidos.find(x => x.id === _pedidoNFId);
+  if (!pedido) return;
+  const nome = (pedido.cliente || '').trim().toLowerCase();
+  const cliente = D.clientes.find(c => c.nome === pedido.cliente)
+    || D.clientes.find(c => String(c.nome || '').trim().toLowerCase() === nome)
+    || {};
+  const documento = String(cliente.cnpj || cliente.cpf || '').replace(/\D/g, '');
+  if (!cliente.nome && !pedido.cliente) {
+    status.textContent = 'Informe o cliente no pedido antes de gerar o rascunho.';
+    return;
+  }
+  if (![11, 14].includes(documento.length)) {
+    status.textContent = 'O cadastro do cliente precisa ter CPF ou CNPJ válido para gerar o rascunho.';
+    return;
+  }
+  const itens = (pedido.itens || []).map(item => ({
+    descricao: String(item.produto || item.descricao || '').trim(),
+    codigo: String(item.codigo || '').trim(),
+    quantidade: Number(String(item.qty ?? item.quantidade ?? 1).replace(',', '.')),
+    valorUnitario: Number(String(item.preco ?? item.valorUnitario ?? 0).replace(',', '.'))
+  }));
+  if (!itens.length || itens.some(item => !item.descricao || !Number.isFinite(item.quantidade) || item.quantidade <= 0 || !Number.isFinite(item.valorUnitario) || item.valorUnitario < 0)) {
+    status.textContent = 'Revise os itens, quantidades e preços do pedido antes de continuar.';
+    return;
+  }
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader-2"></i> Enviando...';
+  status.textContent = 'Enviando pedido ao Contábil Azul...';
+  try {
+    const resposta = await window._solicitarRascunhoContabilAzul({
+      pedidoId: String(pedido.id),
+      referencia: 'ABERP-' + String(pedido.id),
+      cliente: { nome: cliente.nome || pedido.cliente, documento },
+      itens,
+      observacao: 'Rascunho gerado pelo ERP AB Chemicals. Pedido ' + String(pedido.id)
+    });
+    const dados = resposta.data || {};
+    const resumo = dados.dados || dados;
+    const protocolo = resumo.id || resumo.id_emissao || resumo.codigo || resumo.referencia || '';
+    status.innerHTML = '<span style="color:#185FA5;font-weight:600;">Rascunho enviado ao Contábil Azul.</span>' +
+      (protocolo ? '<br>Identificador: ' + String(protocolo).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) : '') +
+      '<br><small>Abra o Contábil Azul para revisar os dados e concluir a emissão fiscal.</small>';
+    await upd('pedidos', pedido.id, {
+      contabil_azul_status: 'rascunho_criado',
+      contabil_azul_resposta: resumo,
+      contabil_azul_atualizado_em: new Date().toISOString()
+    });
+    toast('Rascunho enviado ao Contábil Azul.');
+  } catch (error) {
+    const mensagem = error?.message || String(error);
+    status.innerHTML = '<span style="color:#C0392B;">Falha no Contábil Azul: ' +
+      mensagem.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) + '</span>';
+    toast('Não foi possível gerar o rascunho no Contábil Azul.');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="ti ti-file-plus"></i> Gerar rascunho no Contábil Azul';
+  }
 };
 
 window.abrirPortalSEFAZ = () => {
