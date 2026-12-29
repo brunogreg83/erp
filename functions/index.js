@@ -175,3 +175,7 @@ exports.prepararReativacaoClientes = onSchedule(
     });
   }
 );
+
+
+// Integração fiscal Contábil Azul (isolada do emissor Brasil NFe).
+exports.solicitarRascunhoNfe = require("./contabil-azul").solicitarRascunhoNfe;

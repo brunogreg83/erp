@@ -10,7 +10,7 @@
     "serve": "firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
-    "test": "node --test test-reactivation-logic.js"
+    "test": "node --test test-reactivation-logic.js test-contabil-azul.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
