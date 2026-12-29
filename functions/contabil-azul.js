@@ -79,10 +79,6 @@ exports.solicitarRascunhoNfe = onCall(
     timeoutSeconds: 30
   },
   async (request) => {
-    if (!request.auth) {
-      throw new HttpsError("unauthenticated", "Entre no ERP para solicitar o rascunho fiscal.");
-    }
-
     const { payload, idempotencyKey, pedidoId } = buildEmissionRequest(request.data || {});
     const key = contabilAzulKey.value();
     if (!key) {
