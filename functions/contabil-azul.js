@@ -6,7 +6,7 @@ const contabilAzulKey = defineSecret("CONTABILAZUL_API_KEY");
 const API_BASE = "https://vtxennqlrjrjkfecvzuu.supabase.co/functions/v1/api-publica";
 
 function digits(value) {
-  return String(value || "").replace(/\\D/g, "");
+  return String(value || "").replace(/\D/g, "");
 }
 
 function money(value, field) {
